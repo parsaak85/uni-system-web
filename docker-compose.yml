@@ -1,0 +1,208 @@
+version: "3.8"
+services:
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - gateway
+    environment:
+      - VITE_API_BASE=http://localhost:8080
+    networks:
+      - uni-net
+
+  gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - auth
+      - booking
+      - market
+      - learning
+      - notification
+      - monitoring
+    networks:
+      - uni-net
+
+  auth:
+    build: ./auth-service
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://auth_user:auth_pass@auth-db:5432/auth_db
+      - JWT_SECRET=supersecretjwt
+    networks:
+      - uni-net
+    depends_on:
+      auth-db:
+        condition: service_healthy
+
+  booking:
+    build: ./booking-service
+    ports:
+      - "8002:8002"
+    environment:
+      - DATABASE_URL=postgresql://booking_user:booking_pass@booking-db:5432/booking_db
+      - JWT_SECRET=supersecretjwt
+    networks:
+      - uni-net
+    depends_on:
+      booking-db:
+        condition: service_healthy
+
+  market:
+    build: ./marketplace-service
+    ports:
+      - "8003:8003"
+    depends_on:
+      rabbitmq:
+        condition: service_started
+      market-db:
+        condition: service_healthy
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - DATABASE_URL=postgresql://market_user:market_pass@market-db:5432/market_db
+      - JWT_SECRET=supersecretjwt
+    networks:
+      - uni-net
+
+  learning:
+    build: ./learning-service
+    ports:
+      - "8004:8004"
+    depends_on:
+      rabbitmq:
+        condition: service_started
+      learning-db:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://learning_user:learning_pass@learning-db:5432/learning_db
+      - JWT_SECRET=supersecretjwt
+    networks:
+      - uni-net
+
+  notification:
+    build: ./notification-service
+    ports:
+      - "8005:8005"
+    depends_on:
+      rabbitmq:
+        condition: service_started
+      notification-db:
+        condition: service_healthy
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - DATABASE_URL=postgresql://notification_user:notification_pass@notification-db:5432/notification_db
+    networks:
+      - uni-net
+
+  monitoring:
+    build: ./monitoring-service
+    ports:
+      - "8006:8006"
+    environment:
+      - SERVICE_DOWN_PROBABILITY=0.05  # 5% chance of being down (for testing)
+    networks:
+      - uni-net
+    restart: on-failure  # Can restart, other services continue
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - uni-net
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - uni-net
+
+  auth-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=auth_user
+      - POSTGRES_PASSWORD=auth_pass
+      - POSTGRES_DB=auth_db
+    ports:
+      - "5433:5432"
+    networks:
+      - uni-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d auth_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  booking-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=booking_user
+      - POSTGRES_PASSWORD=booking_pass
+      - POSTGRES_DB=booking_db
+    ports:
+      - "5434:5432"
+    networks:
+      - uni-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking_user -d booking_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  market-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=market_user
+      - POSTGRES_PASSWORD=market_pass
+      - POSTGRES_DB=market_db
+    ports:
+      - "5435:5432"
+    networks:
+      - uni-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U market_user -d market_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  learning-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=learning_user
+      - POSTGRES_PASSWORD=learning_pass
+      - POSTGRES_DB=learning_db
+    ports:
+      - "5436:5432"
+    networks:
+      - uni-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learning_user -d learning_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  notification-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=notification_user
+      - POSTGRES_PASSWORD=notification_pass
+      - POSTGRES_DB=notification_db
+    ports:
+      - "5437:5432"
+    networks:
+      - uni-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notification_user -d notification_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+networks:
+  uni-net:
+    driver: bridge
